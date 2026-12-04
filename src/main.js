@@ -9,6 +9,7 @@ import { audio } from './audio.js';
 import { saveOrShare, renderFinal, canShareFiles } from './export.js';
 import { confetti } from './confetti.js';
 import { createReplay } from './replay.js';
+import { trophies, newTrophies, shelfOrder } from './trophies.js';
 import { I, CAT, DIFF, STICKER } from './icons.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -57,6 +58,10 @@ app.innerHTML = `
     <h1>My Gallery <span class="logo">\u2B50</span></h1><div class="grow"></div>
     <span class="count" id="gCount"></span>
   </header>
+  <section id="trophies" class="trophies" aria-label="My trophies">
+    <p class="stickers-label">\u{1F3C6} My trophies <small id="tCount"></small></p>
+    <div class="trophy-row" id="trophyRow"></div>
+  </section>
   <main class="grid" id="gGrid"></main>
 </section>
 <section id="play" class="screen">
@@ -224,6 +229,16 @@ function renderGallery() {
   const done = store.done(), ids = Object.keys(done).filter(byId).sort((a, b) => done[b] - done[a]);
   $('#gCount').textContent = ids.length + ' / ' + pictures.length;
   $('#gGrid').innerHTML = ids.length ? ids.map((id) => card(byId(id), true)).join('') : '<p class="empty">Finish a picture and it will shine here! \u2B50</p>';
+  renderTrophies();
+}
+// ---------- trophy shelf (1.17): read-only, worked out from the finished pictures; won ones first, then the next goals ----------
+function renderTrophies() {
+  const list = shelfOrder(trophies(pictures, store.done())), won = list.filter((t) => t.got).length;
+  $('#tCount').textContent = won + ' / ' + list.length;
+  $('#trophyRow').innerHTML = list.map((t) => t.got
+    ? `<span class="trophy got" data-t="${t.id}" aria-label="${t.name} trophy, won"><em>${t.emoji}</em><b>${t.name}</b></span>`
+    : `<span class="trophy" data-t="${t.id}" aria-label="${t.name} trophy, ${t.have} of ${t.need}"><em>${t.emoji}</em><b>${t.name}</b><span class="tmeter"><i style="width:${Math.round(100 * t.have / t.need)}%"></i></span><small>${t.have}/${t.need}</small></span>`).join('');
+  $('#trophyRow').scrollLeft = 0;
 }
 $('#types').addEventListener('click', (e) => {
   const b = e.target.closest('[data-type]'); if (!b || b.dataset.type === settings.type) return; audio.unlock(); audio.tap();
@@ -519,23 +534,26 @@ addEventListener('keydown', (e) => { if (!cur || !$('#play').classList.contains(
 // ---------- completion ----------
 function finish(restored) {
   stopPeek();
-  const P = cur.pic; store.markDone(P.id); save();
+  const P = cur.pic, before = store.done(); store.markDone(P.id); save();
   const award = store.earnSticker(P.cat);
-  if (restored) { view.celeb = null; showWin(true, award); return; }
+  const won = newTrophies(pictures, before, store.done());
+  if (restored) { view.celeb = null; showWin(true, award, won); return; }
   view.celebrate(); audio.win(); audio.haptic('win'); if (stopConfetti) stopConfetti(); stopConfetti = confetti($('#confetti'));
   if (P.diff === 'epic') toast('You did it! \u{1F3C6} Epic finished!', 2800);
-  celebTimer = setTimeout(() => showWin(false, award), 2100);
+  celebTimer = setTimeout(() => showWin(false, award, won), 2100);
 }
 function nextPicture() {
   const done = store.done(), same = ofType(cur.pic.grid ? 'grid' : 'shapes'), i = same.findIndex((p) => p.id === cur.pic.id);
   for (let k = 1; k <= same.length; k++) { const p = same[(i + k) % same.length]; if (!done[p.id]) return p; }
   return same[(i + 1) % same.length];
 }
-function showWin(restored, award) {
+function showWin(restored, award, won) {
   const P = cur.pic, share = canShareFiles();
   const card = $('#modalCard'); card.className = 'card win';
   const stickerBit = award ? `<p class="sticker-award${award.fresh ? ' fresh' : ''}"><span class="sticker-big">${STICKER[award.cat] || '\u2B50'}</span> ${award.fresh ? 'New sticker!' : 'Sticker'} <b>${(CAT[award.cat] || [0, award.cat])[1]}</b></p>` : '';
-  card.innerHTML = `<h2>${restored ? 'All done!' : 'Brilliant!'} \u{1F389}</h2><p class="sub">${P.name} is finished</p>${stickerBit}<div class="prev"></div>
+  const tw = won && won.length ? won : null;
+  const trophyBit = tw ? `<p class="trophy-award"><span class="sticker-big">${tw.map((t) => t.emoji).join('')}</span> New trophy! <b>${tw.map((t) => t.name).join(' \u00B7 ')}</b></p>` : '';
+  card.innerHTML = `<h2>${restored ? 'All done!' : 'Brilliant!'} \u{1F389}</h2><p class="sub">${P.name} is finished</p>${stickerBit}${trophyBit}<div class="prev"></div>
     <div class="btns"><button class="big pri" data-a="save">${I.save}<span>Save picture</span></button>${share ? `<button class="big" data-a="share">${I.share}<span>Share</span></button>` : ''}
     <button class="big mint" data-a="next">${I.next}<span>Next picture</span></button><button class="big" data-a="gallery">${I.gallery}<span>My gallery</span></button>
     <button class="big ghost" data-a="again">${I.again}<span>Colour it again</span></button><button class="big ghost" data-a="look">${I.close}<span>Close</span></button></div>`;
@@ -592,4 +610,4 @@ $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') clos
 // ---------- boot ----------
 renderChips(); renderGrid();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__MC = { onBrush, setBrushSize, ofType, get cur() { return cur; }, get view() { return view; }, pictures, store, flush, openPicture, startPicture, handle, settings, isFresh, pictureOfTheDay, dayKey, renderStickers, renderContinue, unfinishedLast, STICKER, advanceColour, get pending() { return pending; }, get replay() { return replay; }, get peeking() { return !!(view && view.peek); }, startPeek, stopPeek, openViewer, renderGallery };
+window.__MC = { onBrush, setBrushSize, ofType, get cur() { return cur; }, get view() { return view; }, pictures, store, flush, openPicture, startPicture, handle, settings, isFresh, pictureOfTheDay, dayKey, renderStickers, renderContinue, unfinishedLast, STICKER, advanceColour, get pending() { return pending; }, get replay() { return replay; }, get peeking() { return !!(view && view.peek); }, startPeek, stopPeek, openViewer, renderGallery, trophies: () => trophies(pictures, store.done()) };
