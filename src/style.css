@@ -229,3 +229,18 @@ svg{display:block}
 @media (orientation:landscape) and (max-height:520px){ .trophies{padding-top:0;padding-bottom:2px} .trophies .stickers-label{display:none} .trophy{height:56px;width:72px;padding-bottom:7px} .trophy em{font-size:20px} .trophy small{display:none} .sticker-award,.trophy-award{margin-bottom:2px} }
 @media (prefers-reduced-motion:reduce){ .trophy-award .sticker-big,.sticker-award .sticker-big{animation:none} }
 @media (max-height:760px){ .trophy-award{font-size:14px;gap:6px;margin:-4px 0 6px} .trophy-award .sticker-big{font-size:22px} .trophy{height:62px;padding-bottom:7px} .trophy em{font-size:22px} .trophies .stickers-label{font-size:14px;margin-bottom:2px} }
+/* ---- still colouring (1.18): started pictures as one slim scrolling row at the top of the gallery list (scrolls with it) ---- */
+.wip{grid-column:1/-1;min-width:0;margin:0 0 2px}
+.wip .stickers-label{margin:0 0 4px}
+.wip .stickers-label small{font-size:12px;font-weight:800;color:#7b7160;margin-left:4px}
+.wip-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.wip-row::-webkit-scrollbar{display:none}
+.wipc{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;width:92px;padding:6px 6px 10px;border-radius:18px;background:#fff;box-shadow:0 3px 0 var(--line);text-align:center}
+.wipc:active{transform:translateY(2px) scale(.97)}
+.wipc img{width:64px;height:64px;border-radius:12px;object-fit:cover;background:#f4efe6}
+.wipc b{display:block;width:100%;font-size:11px;font-weight:800;line-height:1.15;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wipc small{font-size:10px;font-weight:900;color:var(--brand2);line-height:1;margin-top:1px}
+.wmeter{position:absolute;left:12px;right:12px;bottom:4px;height:4px;border-radius:3px;background:#eee4d0;overflow:hidden}
+.wmeter i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--sun))}
+@media (orientation:landscape) and (max-height:520px){ .wip .stickers-label{display:none} .wipc{width:80px;padding:4px 4px 8px} .wipc img{width:48px;height:48px} .wipc small{display:none} }
+@media (max-height:760px){ .wip .stickers-label{font-size:14px;margin-bottom:2px} .wipc img{width:56px;height:56px} }

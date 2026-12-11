@@ -228,8 +228,20 @@ function renderGrid() {
 function renderGallery() {
   const done = store.done(), ids = Object.keys(done).filter(byId).sort((a, b) => done[b] - done[a]);
   $('#gCount').textContent = ids.length + ' / ' + pictures.length;
-  $('#gGrid').innerHTML = ids.length ? ids.map((id) => card(byId(id), true)).join('') : '<p class="empty">Finish a picture and it will shine here! \u2B50</p>';
+  $('#gGrid').innerHTML = wipRow(done) + (ids.length ? ids.map((id) => card(byId(id), true)).join('') : '<p class="empty">Finish a picture and it will shine here! \u2B50</p>');
   renderTrophies();
+}
+// ---------- "Still colouring" (1.18): every started-but-unfinished picture, on top of the gallery list; tap = carry on. Read-only: worked out from saved progress, nothing new stored ----------
+function wipList(done = store.done()) {
+  const last = settings.lastId;
+  return pictures.filter((p) => !done[p.id]).map((p) => ({ p, pct: store.pct(p.id, p.stats.regions) })).filter((w) => w.pct > 0 && w.pct < 1)
+    .sort((a, b) => (b.p.id === last) - (a.p.id === last) || b.pct - a.pct);
+}
+function wipRow(done) {
+  const list = wipList(done); if (!list.length) return '';
+  return `<section class="wip" id="wip" aria-label="Still colouring"><p class="stickers-label">\u{1F58D}\uFE0F Still colouring <small>${list.length}</small></p><div class="wip-row" id="wipRow">`
+    + list.map(({ p, pct }) => `<button class="wipc" data-id="${p.id}" aria-label="Keep colouring ${p.name}, ${Math.round(pct * 100)}%"><img src="${p.thumb}" alt="" draggable="false"><b>${p.name}</b><span class="wmeter"><i style="width:${Math.round(pct * 100)}%"></i></span><small>${Math.round(pct * 100)}%</small></button>`).join('')
+    + '</div></section>';
 }
 // ---------- trophy shelf (1.17): read-only, worked out from the finished pictures; won ones first, then the next goals ----------
 function renderTrophies() {
@@ -249,7 +261,7 @@ $('#diffChips').addEventListener('click', (e) => { const b = e.target.closest('[
 $('#grid').addEventListener('click', (e) => { const b = e.target.closest('.pic'); if (b) openPicture(b.dataset.id); });
 $('#potd').addEventListener('click', (e) => { const b = e.target.closest('.pic'); if (b) openPicture(b.dataset.id); });
 $('#continue').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) openPicture(b.dataset.id, true); });
-$('#gGrid').addEventListener('click', (e) => { const b = e.target.closest('.pic'); if (b) openViewer(byId(b.dataset.id)); });
+$('#gGrid').addEventListener('click', (e) => { const w = e.target.closest('.wipc'); if (w) { openPicture(w.dataset.id, true); return; } const b = e.target.closest('.pic'); if (b) openViewer(byId(b.dataset.id)); });
 $('#hGallery').addEventListener('click', () => { audio.unlock(); audio.tap(); renderGallery(); show('gallery'); enter(); });
 $('#gBack').addEventListener('click', () => { audio.tap(); goHome(); });
 $('#hSound').addEventListener('click', () => setSound(!settings.sound));
@@ -610,4 +622,4 @@ $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') clos
 // ---------- boot ----------
 renderChips(); renderGrid();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__MC = { onBrush, setBrushSize, ofType, get cur() { return cur; }, get view() { return view; }, pictures, store, flush, openPicture, startPicture, handle, settings, isFresh, pictureOfTheDay, dayKey, renderStickers, renderContinue, unfinishedLast, STICKER, advanceColour, get pending() { return pending; }, get replay() { return replay; }, get peeking() { return !!(view && view.peek); }, startPeek, stopPeek, openViewer, renderGallery, trophies: () => trophies(pictures, store.done()) };
+window.__MC = { onBrush, setBrushSize, ofType, get cur() { return cur; }, get view() { return view; }, pictures, store, flush, openPicture, startPicture, handle, settings, isFresh, pictureOfTheDay, dayKey, renderStickers, renderContinue, unfinishedLast, STICKER, advanceColour, get pending() { return pending; }, get replay() { return replay; }, get peeking() { return !!(view && view.peek); }, startPeek, stopPeek, openViewer, renderGallery, wipList, trophies: () => trophies(pictures, store.done()) };
